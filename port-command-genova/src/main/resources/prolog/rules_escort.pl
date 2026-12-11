@@ -5,7 +5,7 @@
 % RULE R9: base tug count by gross tonnage bracket. Green cuts: brackets are disjoint.
 base_tugs(Tonnage, 1) :- Tonnage < 20000, !.
 base_tugs(Tonnage, 2) :- Tonnage >= 20000, Tonnage < 50000, !.
-base_tugs(_, 3).
+base_tugs(Tonnage, 3) :- Tonnage >= 50000.
 
 % RULE R10: per-vessel-type minimum (tankers need pilot + 2 tugs in the approach lane).
 %   S11 steadfastness fix: the output is bound AFTER the cut. With the old head-constant

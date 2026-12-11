@@ -14,6 +14,10 @@ rm_vessel(V) :-
 test(r9_base_tugs_small) :- base_tugs(15000, 1).
 test(r9_base_tugs_mid)   :- base_tugs(30000, 2).
 test(r9_base_tugs_large) :- base_tugs(60000, 3).
+% A CHECKING call with the wrong count must FAIL. The last clause had no guard, so these
+% skipped the two guarded clauses on head mismatch and succeeded through it.
+test(r9_small_ship_is_not_three, [fail]) :- base_tugs(10000, 3).
+test(r9_mid_ship_is_not_three, [fail])   :- base_tugs(30000, 3).
 
 % RULE R10
 test(r10_tanker_minimum) :- type_tug_minimum(tanker, 2).
