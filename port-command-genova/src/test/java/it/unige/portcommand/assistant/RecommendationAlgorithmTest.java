@@ -306,6 +306,29 @@ class RecommendationAlgorithmTest {
         }
     }
 
+    /** A counter is a whole euro, as the player's offers and the ships' are: +10% or +20% of an
+     * offer has cents (1543 x 1.2 = 1851.60). Rounded, it is still above the ship's offer. */
+    @Test
+    void everyCounterIsAWholeEuroStillAboveTheShipsOffer() {
+        RecommendationAlgorithm algorithm = new RecommendationAlgorithm(new MarketHistoryArtifact(), ROUNDS);
+        WalkInDialogueSnapshot cargo = new WalkInDialogueSnapshot("cargo_1", "cargo_vessel", 8.0, 150.0,
+                30000, "general_cargo", "berth_3", 5, 1543.0, 0.0, 1, 0.0, false); // band 1400-2200
+
+        assertTrue(algorithm.candidates(cargo).stream().map(RecommendationCandidate::price).toList()
+                        .containsAll(java.util.List.of(1697.0, 1852.0)),
+                "1697.30 and 1851.60, rounded: " + algorithm.candidates(cargo));
+        for (double offer = 4001.0; offer <= 7999.0; offer += 37.0) {
+            for (int round = 1; round <= ROUNDS; round++) {
+                for (RecommendationCandidate c : algorithm.candidates(tankerAtBerth1(offer, round, 0.0))) {
+                    if (c.action().equals(RecommendationCandidate.COUNTER)) {
+                        assertEquals(Math.rint(c.price()), c.price(), 0.0, "a whole euro: " + c.price());
+                        assertTrue(c.price() > offer, "a counter of " + c.price() + " to an offer of " + offer);
+                    }
+                }
+            }
+        }
+    }
+
     @Test
     void lowSampleCountUsesIncomeRulesFallback() {
         RecommendationAlgorithm algorithm = new RecommendationAlgorithm(new MarketHistoryArtifact(), ROUNDS);

@@ -145,7 +145,9 @@ public final class RecommendationAlgorithm {
     private static ScoredCandidate scoreCounter(WalkInDialogueSnapshot snapshot, double marginalCost,
                                                 ScoringBand band, double urgency, double pct, boolean early) {
         double raw = snapshot.lastVesselOffer() * (1.0 + pct);
-        double price = clamp(raw, band.clampLo(), band.clampHi());
+        // A whole euro, as the player's offers and the ships' are. The caller still drops a counter
+        // that is not above the ship's offer, so rounding cannot break that rule.
+        double price = Math.round(clamp(raw, band.clampLo(), band.clampHi()));
         double pAccept = clamp01(sigmoid((band.sigmoidMean() - price) / band.sigmoidStddev()) * urgency);
         // PT38a (1, 2): what a refusal leaves. Early the ship counters back, and its offer is still
         // there to take - that offer's own margin. Late it leaves: WITHDRAWAL_PENALTY.
