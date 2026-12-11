@@ -77,15 +77,28 @@ class RuleCatalogueNumbersTest {
         assertTrue(text("R18").contains(expected), text("R18") + " should say " + expected);
     }
 
-    /** R23: the inspection chance for hazardous and for any other cargo. */
+    /**
+     * R23: hazardous cargo is rated 80% and any other cargo 20%. Only the 20% is a random roll: the
+     * 80% makes hazardous cargo high-risk under R24, and {@code HandleClearanceRequestBehaviour}
+     * inspects a high-risk hazardous ship without a roll. The text used to give hazardous cargo
+     * "an 80% chance", which the game never applies.
+     */
     @Test
     void theInspectionChancesInR23AreTheKernels() {
         long hazmat = Math.round(one("inspection_probability(tanker, hazmat_cargo, P)", "P").doubleValue() * 100);
         long other = Math.round(one("inspection_probability(tanker, general_cargo, P)", "P").doubleValue() * 100);
 
         String r23 = text("R23");
-        assertTrue(r23.contains(hazmat + "% for hazardous cargo"), r23);
-        assertTrue(r23.contains(other + "% for any other cargo"), r23);
+        assertTrue(r23.contains("rated " + hazmat + "%"), r23);
+        assertTrue(r23.contains("always inspected"), r23);
+        assertTrue(r23.contains(other + "% chance"), r23);
+        assertFalse(r23.contains(hazmat + "% for hazardous cargo"), "hazardous cargo has no 80% chance: " + r23);
+
+        // What makes "always" true: every hazardous class needs an inspection (R22) and is high-risk
+        // (R24) on every vessel type - the branch that inspects without a roll.
+        PrologEngine engine = PrologEngine.getInstance();
+        assertTrue(engine.hasSolution("forall((cargo_class(C), is_hazmat(C)), needs_inspection(C))"));
+        assertTrue(engine.hasSolution("forall((cargo_class(C), is_hazmat(C), vessel_type(T)), high_risk(T, C))"));
     }
 
     /** R24: "high-risk when its inspection chance is 50% or more" — the bound sits in a rule body,
