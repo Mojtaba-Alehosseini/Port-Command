@@ -14,7 +14,8 @@ package it.unige.portcommand.harbourmaster.financial;
  *   <li><b>Safety</b> — 25, minus 5 for every unsafe move that was actually carried out. The
  *       movement gate should keep that at 0; {@link #blockedMoves} is how often it had to.</li>
  *   <li><b>Reputation</b> — 12.5 for an unchanged reputation, plus 2.5 per point gained today,
- *       0 to 25. Today's CHANGE, not the level: the scenarios start at 50, 60 and 70.</li>
+ *       0 to 25. Today's CHANGE, not the level: the scenarios start at 50, 60 and 70. At the top
+ *       (100) no point can be gained, so a day that ends there without a loss gets the whole 25.</li>
  * </ul>
  *
  * @param gameDay          1-based game day the score is for
@@ -25,9 +26,11 @@ package it.unige.portcommand.harbourmaster.financial;
  * @param unsafeMoves      move orders issued while the movement gate said the move was unsafe
  * @param blockedMoves     movements the gate refused: once per ship per hold
  * @param reputationChange today's change in reputation, in points
+ * @param reputationAtEnd  the reputation at the end of the day (now, while the day runs)
  */
 public record DayScore(int gameDay, double netProfit, double targetEur, int walkInDeals,
-                       int walkInsResolved, int unsafeMoves, int blockedMoves, double reputationChange) {
+                       int walkInsResolved, int unsafeMoves, int blockedMoves, double reputationChange,
+                       double reputationAtEnd) {
 
     /** Each of the four parts is worth this much. */
     public static final double PART_MAX = 25.0;
@@ -37,12 +40,22 @@ public record DayScore(int gameDay, double netProfit, double targetEur, int walk
     public static final double REPUTATION_BASE = 12.5;
     /** Reputation-part points per reputation point gained (or lost) today. */
     public static final double REPUTATION_STEP = 2.5;
+    /** The top of the reputation scale: {@code ReputationLedger} clamps at 100. */
+    public static final double REPUTATION_TOP = 100.0;
 
     public DayScore {
         if (walkInDeals < 0 || walkInsResolved < walkInDeals || unsafeMoves < 0 || blockedMoves < 0) {
             throw new IllegalArgumentException("impossible day counters: deals=" + walkInDeals
                     + " resolved=" + walkInsResolved + " unsafe=" + unsafeMoves + " blocked=" + blockedMoves);
         }
+    }
+
+    /** For a caller that does not know where the day ends: the level is unknown (NaN), never the
+     * top, so the reputation part is the change alone, as before. */
+    public DayScore(int gameDay, double netProfit, double targetEur, int walkInDeals,
+                    int walkInsResolved, int unsafeMoves, int blockedMoves, double reputationChange) {
+        this(gameDay, netProfit, targetEur, walkInDeals, walkInsResolved, unsafeMoves, blockedMoves,
+                reputationChange, Double.NaN);
     }
 
     /** Net profit against the target. With no positive target a day that lost nothing has met it. */
@@ -62,6 +75,9 @@ public record DayScore(int gameDay, double netProfit, double targetEur, int walk
     }
 
     public double reputationPoints() {
+        if (reputationAtEnd >= REPUTATION_TOP && reputationChange >= 0) {
+            return PART_MAX; // nothing can be gained at the top: a day there without a loss is full
+        }
         return clamp(REPUTATION_BASE + REPUTATION_STEP * reputationChange);
     }
 

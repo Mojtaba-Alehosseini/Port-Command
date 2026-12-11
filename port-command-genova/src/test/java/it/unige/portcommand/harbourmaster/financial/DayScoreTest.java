@@ -65,7 +65,7 @@ class DayScoreTest {
 
     @ParameterizedTest(name = "reputation {0} today = {1} points")
     @CsvSource({
-            "0, 12.5",      // an unchanged reputation is the middle, whatever its level
+            "0, 12.5",      // an unchanged reputation below the top is the middle
             "1, 15",
             "5, 25",
             "8, 25",
@@ -75,6 +75,24 @@ class DayScoreTest {
     })
     void reputationIsTodaysChangeAroundTheMiddle(double change, double expected) {
         assertEquals(expected, score(0, 5000, 0, 0, 0, 0, change).reputationPoints(), EPS);
+    }
+
+    /** At the top no point can be gained, so a day that ends at 100 without a loss gets the whole
+     * part. A day that loses reputation scores as before. */
+    @ParameterizedTest(name = "reputation {0} today, ending at {1} = {2} points")
+    @CsvSource({
+            "0, 100, 25",     // was 12.5: a perfect day at the top scored 88
+            "2, 100, 25",     // was 17.5: the climb to the top
+            "-1, 99, 10",     // a loss scores as before
+            "0, 99, 12.5",    // one point below the top is still the middle
+    })
+    void aDayThatEndsAtTheTopWithoutALossGetsTheWholePart(double change, double atEnd, double expected) {
+        assertEquals(expected, new DayScore(1, 0, 5000, 0, 0, 0, 0, change, atEnd).reputationPoints(), EPS);
+    }
+
+    @Test
+    void aPerfectDayAtTheTopIsAHundred() {
+        assertEquals(100, new DayScore(1, 6_000, 5_000, 4, 4, 0, 0, 0, 100).total());
     }
 
     @Test

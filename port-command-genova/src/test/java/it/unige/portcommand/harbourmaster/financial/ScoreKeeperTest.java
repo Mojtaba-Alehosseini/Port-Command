@@ -231,7 +231,53 @@ class ScoreKeeperTest {
         reputation.adjust(1.0, "deal_closed", "V2", 2_000L);  // clamped: still 100
 
         assertEquals(1.0, keeper.current().reputationChange(), EPS, "the clamp ate the second point");
-        assertEquals(15.0, keeper.current().reputationPoints(), EPS);
+        assertEquals(25.0, keeper.current().reputationPoints(), EPS, "the day ends at the top without a loss");
+    }
+
+    /** At the top no point can be gained, so a day that ends at 100 without a loss gets the whole
+     * reputation part: a perfect day there scores 100, not 88. */
+    @Test
+    void aDayThatEndsAtTheTopWithoutALossGetsTheWholeReputationPart() {
+        reputation.adjust(30.0, "fixture", null, 0L); // 100 before the keeper exists
+        ScoreKeeper keeper = freePlayKeeper();
+
+        assertEquals(25.0, keeper.current().reputationPoints(), EPS, "unchanged, at the top");
+        keeper.walkInDeal(1_000L);
+        assertEquals(100, keeper.closeDay(1, 20_000.0).total(), "a perfect day at the top");
+    }
+
+    /** A day that loses reputation scores as before, at the top or not. */
+    @Test
+    void aDayThatLosesReputationScoresAsBefore() {
+        reputation.adjust(30.0, "fixture", null, 0L); // 100
+        ScoreKeeper keeper = freePlayKeeper();
+
+        reputation.adjust(-2.0, "withdraw_price", "V1", 1_000L); // 98
+        assertEquals(12.5 - 2 * 2.5, keeper.current().reputationPoints(), EPS);
+    }
+
+    /** The score looks at the day's change: a loss won back the same day leaves no loss. */
+    @Test
+    void aLossWonBackTheSameDayIsNoLossAtTheTop() {
+        reputation.adjust(30.0, "fixture", null, 0L); // 100
+        ScoreKeeper keeper = freePlayKeeper();
+
+        reputation.adjust(-2.0, "withdraw_price", "V1", 1_000L); // 98
+        reputation.adjust(2.0, "deal_closed", "V2", 2_000L);     // 100 again: the day's change is 0
+        assertEquals(25.0, keeper.current().reputationPoints(), EPS);
+    }
+
+    /** A day is judged at its own end: a change in the new day's first minute, before the
+     * settlement closes the old day, does not take the old day off the top. */
+    @Test
+    void aDayIsJudgedAtItsOwnEndNotAtTheNextDaysFirstChange() {
+        reputation.adjust(30.0, "fixture", null, 0L); // 100
+        ScoreKeeper keeper = freePlayKeeper();
+        clockAt(DAY + 20_000L); // midnight has passed; the settlement has not run yet
+        reputation.adjust(-2.0, "withdraw_price", "V1", DAY + 10_000L);
+
+        assertEquals(25.0, keeper.closeDay(1, 0.0).reputationPoints(), EPS, "day 1 ended at 100");
+        assertEquals(12.5 - 2 * 2.5, keeper.current().reputationPoints(), EPS, "day 2 lost 2");
     }
 
     // ---- days ----

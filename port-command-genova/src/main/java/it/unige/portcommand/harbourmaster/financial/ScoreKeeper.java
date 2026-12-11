@@ -37,7 +37,7 @@ import org.slf4j.LoggerFactory;
  *       in mid-talk never has an outcome, so it is never counted.</li>
  *   <li><b>Safety</b> — {@link MovementSafetyEvent}, published at the movement gate.</li>
  *   <li><b>Reputation</b> — every {@link ReputationChangedEvent} that is a real adjustment, as the
- *       change it actually made (the ledger clamps at 0 and 100).</li>
+ *       change it actually made (the ledger clamps at 0 and 100), and the level the day ends at.</li>
  * </ul>
  *
  * <h2>Days</h2>
@@ -65,6 +65,8 @@ public final class ScoreKeeper {
         int unsafeMoves;
         int blockedMoves;
         double reputationChange;
+        /** The reputation after the day's last change; the level the day was opened with until then. */
+        double reputationAtEnd;
     }
 
     /**
@@ -122,7 +124,9 @@ public final class ScoreKeeper {
         }
         double applied = event.score() - lastReputation;
         lastReputation = event.score();
-        tally(SimClock.gameDayOf(event.simTimeMillis())).reputationChange += applied;
+        Tally tally = tally(SimClock.gameDayOf(event.simTimeMillis()));
+        tally.reputationChange += applied;
+        tally.reputationAtEnd = event.score();
         publishIfChanged();
     }
 
@@ -226,12 +230,16 @@ public final class ScoreKeeper {
     }
 
     private Tally tally(int day) {
-        return tallies.computeIfAbsent(day, d -> new Tally());
+        return tallies.computeIfAbsent(day, d -> {
+            Tally opened = new Tally();
+            opened.reputationAtEnd = lastReputation;
+            return opened;
+        });
     }
 
     private DayScore score(int day, Tally tally, double net) {
         return new DayScore(day, net, terms.targetEur(day), tally.walkInDeals, tally.walkInsResolved,
-                tally.unsafeMoves, tally.blockedMoves, tally.reputationChange);
+                tally.unsafeMoves, tally.blockedMoves, tally.reputationChange, tally.reputationAtEnd);
     }
 
     /** Synchronized in its own right: the tick subscription calls it directly, and a tick may be
